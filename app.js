@@ -307,7 +307,7 @@ function ytErrorMsg(err) {
   if (/quotaExceeded|quota/i.test(msg)) return '오늘의 YouTube API 할당량(10,000 유닛)을 다 썼어요. 내일 다시 시도하거나 다른 키를 넣어 주세요.';
   if (/API key not valid|keyInvalid|API_KEY_INVALID/i.test(msg)) return 'API 키가 올바르지 않아요. 설정(⚙️)에서 다시 확인해 주세요.';
   if (/accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED/i.test(msg)) return 'YouTube Data API v3가 아직 사용 설정되지 않았어요. Google Cloud Console → 라이브러리에서 「YouTube Data API v3」를 켜 주세요.';
-  if (/referer|referrer/i.test(msg)) return 'API 키의 웹사이트 제한(referrer)에 이 페이지 주소가 허용되지 않았어요. 키 제한을 「없음」 또는 https://yougyeom0-blip.github.io/* 로 두세요.';
+  if (/referer|referrer/i.test(msg)) return 'API 키의 웹사이트 제한(referrer)에 이 페이지 주소가 허용되지 않았어요. 키 제한을 「없음」 또는 https://shortscut.pages.dev/* 로 두세요.';
   if (/NOT_FOUND/i.test(msg)) return '영상을 찾을 수 없어요 (비공개·삭제·지역 제한).';
   if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return '네트워크 오류로 YouTube API에 연결하지 못했어요.';
   return msg;

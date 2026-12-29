@@ -1,9 +1,11 @@
 # ✂️ 쇼츠컷 (Shortscut)
 
 유튜브 롱폼 영상을 **9:16 쇼츠로 잘라 편집**하는 무료 웹앱 + 자동 컷편집 파이프라인입니다.
-빌드 스텝 없는 순수 HTML/CSS/JS라서 GitHub Pages에서 바로 열리고, 모든 API 키는 **브라우저 `localStorage`에만** 저장됩니다(서버·저장소에 절대 전송/커밋되지 않음).
+빌드 스텝 없는 순수 HTML/CSS/JS라서 Cloudflare Pages에서 바로 열리고(비밀번호 입장), 모든 API 키는 **브라우저 `localStorage`에만** 저장됩니다(서버·저장소에 절대 전송/커밋되지 않음).
 
-**▶ https://yougyeom0-blip.github.io/shortscut/**
+**▶ https://shortscut.pages.dev/** (비밀번호 입장 — 한 번 입력하면 30일 쿠키로 유지)
+
+기존 GitHub Pages 주소(https://yougyeom0-blip.github.io/shortscut/)도 그대로 남아 있습니다.
 
 ---
 
@@ -42,7 +44,7 @@
 1. <https://console.cloud.google.com/> → 새 프로젝트 만들기
 2. **API 및 서비스 → 라이브러리** → `YouTube Data API v3` → **사용 설정**
 3. **사용자 인증 정보 → 사용자 인증 정보 만들기 → API 키** → 키 복사
-4. (권장) 키 제한: **API 제한** → `YouTube Data API v3`만, **웹사이트 제한** → `https://yougyeom0-blip.github.io/*`
+4. (권장) 키 제한: **API 제한** → `YouTube Data API v3`만, **웹사이트 제한** → `https://shortscut.pages.dev/*` (예전 GitHub Pages 주소도 쓸 거면 `https://yougyeom0-blip.github.io/*` 함께)
 5. 쇼츠컷 ⚙️ 설정 → YouTube API 키 붙여넣기 → 저장
 
 > 무료 할당량은 하루 **10,000 유닛**. `videos.list`·`channels.list`는 1유닛이지만 **`search.list`(키워드 검색)는 호출당 100유닛**이라 하루 약 100회까지 검색할 수 있습니다.
@@ -119,3 +121,8 @@ scripts/make_shorts.py     yt-dlp + ffmpeg 자동 컷편집 파이프라인
 .github/workflows/cut-shorts.yml   무료 Actions 렌더 워크플로
 run_local.bat              Windows 로컬 실행기
 ```
+
+## 배포
+
+- **Cloudflare Pages (주 배포)** — `https://shortscut.pages.dev/`. 정적 파일에 비밀번호 게이트 `_worker.js`(Pages Functions 고급 모드)를 더해 Direct Upload로 올립니다. 입장 비밀번호는 Cloudflare Pages 프로젝트의 환경변수 `SITE_PASSWORD`(Secret)에만 있고 저장소에는 없습니다. 비로그인 요청은 `/login`으로 보내고, 입장 후에는 30일짜리 HttpOnly 쿠키로 유지되며 `/logout`으로 로그아웃합니다.
+- **GitHub Pages (기존 주소 유지)** — `main`과 같은 내용을 `gh-pages` 브랜치로 올려 게시합니다. 별도 빌드 단계가 없습니다.
