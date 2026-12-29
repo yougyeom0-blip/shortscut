@@ -1531,7 +1531,11 @@ function saveSettings() {
     state.trend.loaded = false; state.cc.loaded = false;
     fetchTrend();
     if (state.tab === 'cc') fetchCC();
-  } else { fetchTrend(); }
+  } else {
+    state.trend.loaded = false; state.cc.loaded = false;
+    fetchTrend();
+    if (state.tab === 'cc') fetchCC();
+  }
 }
 function loadSettings() {
   const s = lsGet(LS_SETTINGS, null);
