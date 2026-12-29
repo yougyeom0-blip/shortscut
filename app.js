@@ -255,6 +255,7 @@ const state = {
   settings: { ytKey: '', geminiKey: '', ghToken: '', ghRepo: DEFAULT_REPO },
   trend: { mode: 'chart', region: 'KR', period: '168', category: '20', keyword: '', sort: 'vph', items: [], loading: false, error: '', live: false, fallback: false, loaded: false },
   cc: { keyword: '게임', duration: 'medium', period: '720', sort: 'views', ccOnly: true, items: [], loading: false, error: '', live: false, fallback: false, loaded: false },
+  tab: 'trend',
   draft: null,
   projects: [],
   activeProjectId: null
@@ -642,6 +643,7 @@ function switchTab(name) {
   $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + name));
   if (name === 'cc' && !state.cc.loaded) fetchCC();
   if (name === 'make') renderPreview();
+  syncUrl();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -890,7 +892,7 @@ async function loadSourceFromUrl(rawUrl) {
     toast('영상 정보를 불러오지 못했어요: ' + ytErrorMsg(e), 'bad');
   }
   generateLocalDraft({ silent: true });
-  refreshInputs(); renderCuts(); renderPreview(); renderSourceCard(); scheduleSave();
+  refreshInputs(); renderCuts(); renderPreview(); renderSourceCard(); scheduleSave(); syncUrl();
   toast('링크를 불러왔어요 ✨ 스마트 초안을 만들었어요', 'good');
 }
 
@@ -935,7 +937,7 @@ function selectStyle(id) {
   if (!STYLES[id]) return;
   state.draft.style = id;
   $$('#templateGrid .tpl').forEach((t) => t.classList.toggle('active', t.dataset.style === id));
-  renderPreview(); scheduleSave();
+  renderPreview(); scheduleSave(); scheduleUrlSync();
 }
 
 function updateHookCounter() {
@@ -1157,6 +1159,7 @@ function flushSave() {
   persistProjects();
   lsSet(LS_ACTIVE, d.id);
   renderLibrary();
+  syncUrl();
 }
 
 function timeAgoMs(ts) {
@@ -1201,6 +1204,7 @@ function loadProject(id) {
   state.activeProjectId = p.id;
   refreshInputs(); renderCuts(); renderPreview(); renderLibrary();
   switchTab('make');
+  syncUrl();
   toast(`📂 「${truncate(p.title || p.sourceTitle || '프로젝트', 20)}」 불러왔어요`, 'good');
 }
 
@@ -1213,6 +1217,7 @@ function deleteProject(id) {
     refreshInputs(); renderCuts(); renderPreview();
   }
   renderLibrary();
+  syncUrl();
   toast('🗑 보관함에서 삭제했어요');
 }
 
@@ -1220,6 +1225,7 @@ function startNewProject() {
   state.draft = newDraft();
   state.activeProjectId = state.draft.id;
   refreshInputs(); renderCuts(); renderPreview(); renderLibrary();
+  syncUrl();
   toast('🆕 새 프로젝트를 시작했어요');
 }
 
@@ -1544,6 +1550,202 @@ function loadSettings() {
   return { ytKey: String(s.ytKey || ''), geminiKey: String(s.geminiKey || ''), ghToken: String(s.ghToken || ''), ghRepo: String(s.ghRepo || DEFAULT_REPO) };
 }
 
+/* ───────────────────────── URL state · 공유 ─────────────────────────
+   현재 탭·검색 조건·영상/템플릿/초안 상태를 ?tab=...&v=...&tpl=...&d=... 로 실시간 반영해
+   주소창 그대로(브라우저 공유 메뉴 포함) 현재 화면이 공유되게 합니다. */
+function b64uEnc(str) {
+  const bytes = new TextEncoder().encode(String(str));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64uDec(str) {
+  let s = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+let urlSyncTimer = null;
+function scheduleUrlSync() {
+  clearTimeout(urlSyncTimer);
+  urlSyncTimer = setTimeout(syncUrl, 300);
+}
+function draftToParam(d) {
+  if (!d) return '';
+  const hasContent = !!(d.videoId || d.title || d.url || d.description || d.hashtags || d.transcript ||
+    (d.cuts || []).some((c) => c.caption || c.title));
+  if (!hasContent) return '';
+  const o = {
+    id: d.id, u: d.url || '', v: d.videoId || '', dm: d.demo ? 1 : 0, st: d.style || 'dark_news',
+    ti: d.title || '', sd: d.sourceDuration || 600, sti: d.sourceTitle || '', sc: d.sourceChannel || '',
+    sv: d.sourceViews || 0, sl: d.sourceLicense || '', cr: d.cropMode || 'blur', hs: d.hashtags || '',
+    ds: d.description || '', pc: d.pinnedComment || '', tr: d.transcript || '', ac: d.activeCut || 0,
+    c: (d.cuts || []).map((c) => [Number(c.start) || 0, Number(c.end) || 0, c.title || '', c.caption || ''])
+  };
+  return b64uEnc(JSON.stringify(o));
+}
+function draftFromParam(enc) {
+  try {
+    const o = JSON.parse(b64uDec(enc));
+    if (!o || typeof o !== 'object') return null;
+    const d = newDraft();
+    if (typeof o.id === 'string' && o.id.startsWith('p_')) d.id = o.id;
+    d.url = String(o.u || '');
+    d.videoId = String(o.v || '');
+    d.demo = !!o.dm;
+    d.sourceTitle = String(o.sti || '');
+    d.sourceChannel = String(o.sc || '');
+    d.sourceDuration = Math.max(1, Number(o.sd) || 600);
+    d.sourceViews = Number(o.sv) || 0;
+    d.sourceLicense = String(o.sl || '');
+    d.title = String(o.ti || '');
+    d.style = STYLES[o.st] ? o.st : 'dark_news';
+    d.cropMode = o.cr === 'crop' ? 'crop' : 'blur';
+    d.hashtags = String(o.hs || '');
+    d.description = String(o.ds || '');
+    d.pinnedComment = String(o.pc || '');
+    d.transcript = String(o.tr || '');
+    if (Array.isArray(o.c) && o.c.length) {
+      d.cuts = o.c.slice(0, MAX_CUTS).map((c) => ({
+        start: Number(c[0]) || 0, end: Number(c[1]) || 30, title: String(c[2] || ''), caption: String(c[3] || '')
+      }));
+    }
+    d.suggestions = [];
+    d.activeCut = clamp(Number(o.ac) || 0, 0, d.cuts.length - 1);
+    return ensureDraftShape(d);
+  } catch { return null; }
+}
+function buildShareParams() {
+  const usp = new URLSearchParams();
+  const tab = state.tab || 'trend';
+  usp.set('tab', tab);
+  if (tab === 'trend') {
+    const t = state.trend;
+    if (t.mode === 'search') usp.set('mode', 'search');
+    if (t.keyword && t.keyword.trim()) usp.set('q', t.keyword.trim());
+    if (t.region && t.region !== 'KR') usp.set('region', t.region);
+    if (t.period && t.period !== '168') usp.set('period', t.period);
+    if (t.category !== '20') usp.set('cat', t.category === '' ? 'all' : t.category);
+    if (t.sort && t.sort !== 'vph') usp.set('sort', t.sort);
+  } else if (tab === 'cc') {
+    const c = state.cc;
+    if (c.keyword && c.keyword.trim() && c.keyword.trim() !== '게임') usp.set('q', c.keyword.trim());
+    if (c.duration && c.duration !== 'medium') usp.set('dur', c.duration);
+    if (c.period !== '720') usp.set('period', c.period === '' ? 'all' : c.period);
+    if (c.sort && c.sort !== 'views') usp.set('sort', c.sort);
+    if (c.ccOnly === false) usp.set('cco', '0');
+  } else if (tab === 'make') {
+    const d = state.draft;
+    if (d && d.videoId) usp.set('v', d.videoId);
+    if (d && d.style) usp.set('tpl', d.style);
+    const param = draftToParam(d);
+    if (param) usp.set('d', param);
+  }
+  return usp;
+}
+function syncUrl() {
+  clearTimeout(urlSyncTimer);
+  try {
+    const qs = buildShareParams().toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+  } catch { /* URL 동기화 실패는 무시 */ }
+}
+function applyRestoredQuery() {
+  let usp;
+  try { usp = new URLSearchParams(location.search || ''); } catch { return { tab: 'trend' }; }
+  const tabRaw = usp.get('tab');
+  const tab = (tabRaw === 'cc' || tabRaw === 'make' || tabRaw === 'trend') ? tabRaw : 'trend';
+  const t = state.trend, c = state.cc;
+  const hasOpt = (sel, v) => { const el = $(sel); return !!el && [...el.options].some((o) => o.value === v); };
+  if (tab === 'trend') {
+    if (usp.get('mode') === 'search') t.mode = 'search';
+    if (usp.get('q')) t.keyword = usp.get('q') || '';
+    const rg = usp.get('region'); if (rg && hasOpt('#trendRegion', rg)) t.region = rg;
+    const per = usp.get('period'); if (per && hasOpt('#trendPeriod', per)) t.period = per;
+    const cat = usp.get('cat');
+    if (cat != null) { const cv = cat === 'all' ? '' : cat; if (hasOpt('#trendCategory', cv)) t.category = cv; }
+    const ts = usp.get('sort'); if (ts && SORTERS[ts]) t.sort = ts;
+  } else if (tab === 'cc') {
+    if (usp.get('q')) c.keyword = usp.get('q') || '';
+    const dur = usp.get('dur'); if (dur && hasOpt('#ccDuration', dur)) c.duration = dur;
+    const per = usp.get('period');
+    if (per != null) { const pv = per === 'all' ? '' : per; if (hasOpt('#ccPeriod', pv)) c.period = pv; }
+    const cs = usp.get('sort'); if (cs && SORTERS[cs]) c.sort = cs;
+    if (usp.get('cco') === '0') c.ccOnly = false;
+  } else if (tab === 'make') {
+    const enc = usp.get('d');
+    let d = enc ? draftFromParam(enc) : null;
+    const v = usp.get('v');
+    if (!d && v) {
+      d = newDraft();
+      d.videoId = String(v).slice(0, 20);
+      d.url = 'https://www.youtube.com/watch?v=' + d.videoId;
+    }
+    if (d) {
+      if (usp.get('tpl') && STYLES[usp.get('tpl')]) d.style = usp.get('tpl');
+      if (v && !d.videoId) d.videoId = String(v).slice(0, 20);
+      state.draft = ensureDraftShape(d);
+      state.activeProjectId = state.draft.id;
+    }
+  }
+  // 컨트롤 UI에 복원값 반영
+  if ($('#trendKeyword')) $('#trendKeyword').value = t.keyword || '';
+  $$('#trendMode button').forEach((b) => b.classList.toggle('active', b.dataset.mode === t.mode));
+  if ($('#trendKeywordField')) $('#trendKeywordField').style.display = t.mode === 'search' ? '' : 'none';
+  if ($('#trendCategoryField')) $('#trendCategoryField').style.display = t.mode === 'search' ? 'none' : '';
+  if ($('#trendRegion')) $('#trendRegion').value = t.region;
+  if ($('#trendPeriod')) $('#trendPeriod').value = t.period;
+  if ($('#trendCategory')) $('#trendCategory').value = t.category;
+  if ($('#trendSort')) $('#trendSort').value = t.sort;
+  if ($('#ccKeyword')) $('#ccKeyword').value = c.keyword || '';
+  if ($('#ccDuration')) $('#ccDuration').value = c.duration;
+  if ($('#ccPeriod')) $('#ccPeriod').value = c.period;
+  if ($('#ccSort')) $('#ccSort').value = c.sort;
+  if ($('#ccOnly')) $('#ccOnly').checked = !!c.ccOnly;
+  return { tab };
+}
+function showShareBox(url) {
+  let box = $('#shareLinkBox');
+  if (!box) {
+    box = h('div', { id: 'shareLinkBox', class: 'share-link-box' },
+      h('div', { class: 'slb-title' }, '🔗 공유 링크가 준비됐어요'),
+      h('div', { class: 'slb-url' }, url),
+      h('div', { class: 'slb-row' },
+        h('button', { class: 'btn small', type: 'button', onclick: async () => { const ok = await copyText(box.querySelector('.slb-url').textContent); toast(ok ? '링크를 복사했어요' : '길게 눌러 복사해 주세요', ok ? 'good' : 'bad'); } }, '복사하기'),
+        h('button', { class: 'btn small ghost', type: 'button', onclick: () => box.classList.remove('on') }, '닫기')
+      )
+    );
+    document.body.append(box);
+  }
+  box.querySelector('.slb-url').textContent = url;
+  box.classList.add('on');
+  clearTimeout(showShareBox._t);
+  showShareBox._t = setTimeout(() => box.classList.remove('on'), 12000);
+}
+async function shareCurrentScreen() {
+  syncUrl();
+  const url = location.href;
+  const TAB_NAME = { trend: '실시간 인기', cc: '롱폼 · CC', make: '링크 → 쇼츠 제작' };
+  const tabName = TAB_NAME[state.tab] || TAB_NAME.trend;
+  let text = '✂️ 쇼츠컷 · ' + tabName;
+  if (state.tab === 'make' && state.draft) {
+    const label = state.draft.title || state.draft.sourceTitle;
+    if (label) text += ' · ' + truncate(label, 30);
+  } else if (state.tab === 'trend' && state.trend.mode === 'search' && state.trend.keyword) {
+    text += ' · "' + state.trend.keyword + '"';
+  } else if (state.tab === 'cc' && state.cc.keyword) {
+    text += ' · "' + state.cc.keyword + '"';
+  }
+  if (navigator.share) {
+    try { await navigator.share({ title: '쇼츠컷 · ' + tabName, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const ok = await copyText(text + '\n' + url);
+  showShareBox(url);
+  toast(ok ? '공유 링크를 복사했어요 · 카톡에 붙여넣기' : '아래 링크를 길게 눌러 복사해 주세요', ok ? 'good' : '');
+}
+
 /* ───────────────────────── Toast ───────────────────────── */
 function toast(msg, kind = '') {
   const wrap = $('#toastWrap');
@@ -1556,6 +1758,12 @@ function toast(msg, kind = '') {
 function bindEvents() {
   // tabs
   $$('.tab-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  // 현재 화면 공유
+  const shareBtn = $('#btnShare');
+  if (shareBtn) shareBtn.addEventListener('click', shareCurrentScreen);
+  // 검색 조건이 바뀌면 주소도 잠시 뒤 맞춥니다 (탭 전환·초안 편집 외 경로)
+  document.addEventListener('click', () => scheduleUrlSync(), true);
+  document.addEventListener('change', () => scheduleUrlSync(), true);
 
   // settings
   $('#btnSettings').addEventListener('click', openSettings);
@@ -1677,6 +1885,7 @@ function init() {
   state.draft = active ? ensureDraftShape(JSON.parse(JSON.stringify(active))) : newDraft();
   state.activeProjectId = state.draft.id;
 
+  const restored = applyRestoredQuery();
   bindEvents();
   updateSettingsUI();
   renderLibrary();
@@ -1684,7 +1893,9 @@ function init() {
   renderCuts();
   renderPreview();
   renderTrend();
+  if (restored.tab && restored.tab !== 'trend') switchTab(restored.tab);
   fetchTrend();
+  syncUrl();
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
