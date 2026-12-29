@@ -219,7 +219,10 @@ const DEMO_CC_RAW = [
   { id: 'demo_c09', title: '롤드컵 2026 결승 풀 경기 다시보기', channelTitle: '이스포츠 아카이브', views: 1100000, likes: 38000, seconds: 9200, hoursAgo: 400, subscribers: 96000, license: 'creativeCommon', description: '롤드컵 결승 게임 풀 경기 샘플입니다.' },
   { id: 'demo_c10', title: '클래시 로얄 메타 분석: 이번 시즌 승률 TOP 10', channelTitle: '전략 노트 데모', views: 120000, likes: 5000, seconds: 1680, hoursAgo: 240, subscribers: 20000, license: 'creativeCommon', description: '클래시 로얄 메타 게임 분석 샘플입니다.' },
   { id: 'demo_c11', title: '포켓몬 월드 챔피언십 2026 결승전', channelTitle: '트레이너 일기', views: 610000, likes: 25000, seconds: 5600, hoursAgo: 800, subscribers: 520000, license: 'creativeCommon', description: '포켓몬 월드 챔피언십 게임 결승 샘플입니다.' },
-  { id: 'demo_c12', title: '로블록스 인기 게임 10선 리뷰', channelTitle: '키즈 게임 데모', views: 88000, likes: 3100, seconds: 840, hoursAgo: 140, subscribers: 150000, license: 'creativeCommon', description: '로블록스 인기 게임 리뷰 샘플입니다.' }
+  { id: 'demo_c12', title: '로블록스 인기 게임 10선 리뷰', channelTitle: '키즈 게임 데모', views: 88000, likes: 3100, seconds: 840, hoursAgo: 140, subscribers: 150000, license: 'creativeCommon', description: '로블록스 인기 게임 리뷰 샘플입니다.' },
+  { id: 'demo_c13', title: '클래시 오브 클랜 장벽 배치 기초 강의', channelTitle: '전략 노트 데모', views: 145000, likes: 6100, seconds: 1100, hoursAgo: 130, subscribers: 20000, license: 'creativeCommon', description: '클래시 오브 클랜 장벽 배치 게임 강의 샘플입니다.' },
+  { id: 'demo_c14', title: '브롤스타즈 신규 맵별 추천 브롤러 정리', channelTitle: '게임 뉴스 데모', views: 176000, likes: 7200, seconds: 760, hoursAgo: 260, subscribers: 120000, license: 'creativeCommon', description: '브롤스타즈 맵별 추천 브롤러 게임 정리 샘플입니다.' },
+  { id: 'demo_c15', title: '메이플스토리 초보자 육성 로드맵 (2026)', channelTitle: '메이플 데모', views: 232000, likes: 9800, seconds: 1150, hoursAgo: 480, subscribers: 410000, license: 'creativeCommon', description: '메이플스토리 육성 로드맵 게임 가이드 샘플입니다.' }
 ];
 
 const DEMO_CATALOG = {};
@@ -683,6 +686,23 @@ function extractCore(title) {
   return cut;
 }
 
+function fitCore(core, budget) {
+  const text = String(core || '').trim();
+  if (charLen(text) <= budget) return text;
+  const words = text.split(/\s+/);
+  let out = '';
+  for (const w of words) {
+    const cand = out ? out + ' ' + w : w;
+    if (charLen(cand) > budget) break;
+    out = cand;
+  }
+  if (!out) out = sliceChars(text, budget);
+  return out.trim();
+}
+function dedupeWords(s) {
+  return String(s || '').replace(/(\S+)(\s+\1)+(?=\s|$)/g, '$1');
+}
+
 function makeHooks(srcTitle, core) {
   const full = norm(srcTitle);
   const out = [];
@@ -690,9 +710,9 @@ function makeHooks(srcTitle, core) {
   const add = (pre, suf) => {
     const budget = 20 - charLen(pre) - charLen(suf);
     if (budget < 2) return;
-    const c = sliceChars(core || full, budget);
+    const c = fitCore(core || full, budget);
     if (!c) return;
-    out.push(pre + c + suf);
+    out.push(dedupeWords(pre + c + suf));
   };
   add('', ' 진짜 이유');
   add('아직도 ', ' 모름?');
@@ -739,7 +759,7 @@ function generateLocalDraft(opts = {}) {
   }));
   d.activeCut = 0;
   d.hashtags = buildHashtags(core);
-  const lines = [d.title, '', `${srcTitle}에서 핵심 장면만 골라 짧게 담았어요.`];
+  const lines = [d.title, '', '이 영상의 핵심 장면만 골라 짧게 담았어요.'];
   if (d.url) lines.push('원본 영상: ' + d.url);
   if (d.sourceLicense === 'creativeCommon') lines.push('(CC 재사용 허용 영상 — 원작자 채널과 원본 링크를 꼭 표기)');
   lines.push('', d.hashtags);
@@ -1367,7 +1387,7 @@ function makeZip(files) {
 function safeFileBase() {
   const d = state.draft;
   const id = d.videoId && !d.demo ? d.videoId : 'project';
-  const ts = new Date().toISOString().slice(0, 15).replace(/[-:T]/g, '');
+  const ts = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
   return `shortscut_${id}_${ts}`;
 }
 
