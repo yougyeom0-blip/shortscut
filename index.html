@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>쇼츠컷 — 유튜브 롱폼 → 9:16 쇼츠 자동 컷편집</title>
+<meta name="description" content="실시간 인기 영상·재사용 허용(CC) 롱폼 탐색부터 9:16 쇼츠 컷편집·자막·GitHub Actions 자동 렌더까지 한곳에서. 무료 웹앱.">
+<meta name="theme-color" content="#080b16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2338bdf8'/%3E%3Cstop offset='.6' stop-color='%23a78bfa'/%3E%3Cstop offset='1' stop-color='%23f472b6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M24 18l22 14-22 14z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <a class="logo" href="#top" id="top">
+      <span class="logo-mark">✂️</span>
+      <span class="logo-text"><strong>쇼츠컷</strong><span>유튜브 롱폼 → 9:16 쇼츠 자동 컷편집</span></span>
+    </a>
+    <div class="header-spacer"></div>
+    <span class="status-chip" id="keyStatus"><span class="dot"></span><span id="keyStatusText">데모 모드</span></span>
+    <button class="btn small" id="btnSettings" type="button">⚙️ 설정</button>
+  </div>
+</header>
+
+<div class="tabs-bar">
+  <div class="tabs-inner" role="tablist">
+    <button class="tab-btn active" data-tab="trend" role="tab" type="button"><span class="num">1</span>🔥 실시간 인기</button>
+    <button class="tab-btn" data-tab="cc" role="tab" type="button"><span class="num">2</span>🎞️ 롱폼 · CC</button>
+    <button class="tab-btn" data-tab="make" role="tab" type="button"><span class="num">3</span>✂️ 링크 → 쇼츠 제작</button>
+  </div>
+</div>
+
+<main>
+
+<!-- ═══════════════ TAB 1: 실시간 인기 ═══════════════ -->
+<section class="tab-panel active" id="panel-trend" role="tabpanel">
+  <div class="banner" id="trendBanner">
+    <div class="banner-text" id="trendBannerText"></div>
+    <button class="btn small primary" id="trendBannerBtn" type="button">🔑 API 키 설정</button>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <div class="controls-row">
+      <div class="field" style="flex:0 0 auto">
+        <span class="field-label">조회 방식</span>
+        <div class="seg" id="trendMode">
+          <button type="button" data-mode="chart" class="active">실시간 인기 차트</button>
+          <button type="button" data-mode="search">키워드 검색</button>
+        </div>
+      </div>
+      <div class="field narrow">
+        <label for="trendRegion">지역</label>
+        <select id="trendRegion">
+          <option value="KR" selected>🇰🇷 대한민국</option>
+          <option value="US">🇺🇸 미국</option>
+          <option value="JP">🇯🇵 일본</option>
+          <option value="TW">🇹🇼 대만</option>
+          <option value="GB">🇬🇧 영국</option>
+          <option value="CA">🇨🇦 캐나다</option>
+          <option value="AU">🇦🇺 호주</option>
+          <option value="DE">🇩🇪 독일</option>
+          <option value="IN">🇮🇳 인도</option>
+        </select>
+      </div>
+      <div class="field narrow">
+        <label for="trendPeriod">기간</label>
+        <select id="trendPeriod">
+          <option value="24">24시간</option>
+          <option value="168" selected>7일</option>
+          <option value="720">30일</option>
+        </select>
+      </div>
+      <div class="field narrow" id="trendCategoryField">
+        <label for="trendCategory">카테고리</label>
+        <select id="trendCategory">
+          <option value="">전체</option>
+          <option value="20" selected>🎮 게임</option>
+          <option value="24">🎬 엔터테인먼트</option>
+          <option value="10">🎵 음악</option>
+          <option value="23">😂 코미디</option>
+          <option value="17">⚽ 스포츠</option>
+        </select>
+      </div>
+      <div class="field grow" id="trendKeywordField" style="display:none">
+        <label for="trendKeyword">키워드</label>
+        <input type="text" id="trendKeyword" placeholder="예: 브롤스타즈, 마인크래프트" autocomplete="off">
+      </div>
+      <div class="field narrow">
+        <label for="trendSort">정렬</label>
+        <select id="trendSort">
+          <option value="vph" selected>⚡ 시간당 조회</option>
+          <option value="viral">🚀 바이럴 지수</option>
+          <option value="views">👁 조회수</option>
+          <option value="likes">👍 좋아요</option>
+        </select>
+      </div>
+      <div class="field" style="flex:0 0 auto">
+        <span class="field-label">&nbsp;</span>
+        <button class="btn primary" id="trendSearchBtn" type="button">🔍 불러오기</button>
+      </div>
+    </div>
+    <div class="chips" style="margin-top:11px" id="trendChips">
+      <span class="hint" style="margin-right:2px">퀵 검색:</span>
+      <button class="chip" data-kw="게임" type="button">🎮 게임</button>
+      <button class="chip" data-kw="쇼츠" type="button">⚡ 쇼츠</button>
+      <button class="chip" data-kw="브롤스타즈" type="button">🏆 브롤스타즈</button>
+      <button class="chip" data-kw="클래시 오브 클랜" type="button">🏰 클래시 오브 클랜</button>
+      <button class="chip" data-kw="메이플스토리" type="button">🍁 메이플</button>
+      <button class="chip" data-kw="GTA 6" type="button">🌴 GTA 6</button>
+      <button class="chip" data-kw="마인크래프트" type="button">⛏ 마인크래프트</button>
+    </div>
+  </div>
+
+  <div class="status-line" id="trendStatus"></div>
+  <div class="grid" id="trendGrid"></div>
+</section>
+
+<!-- ═══════════════ TAB 2: 롱폼 · CC ═══════════════ -->
+<section class="tab-panel" id="panel-cc" role="tabpanel">
+  <div class="banner" id="ccBanner">
+    <div class="banner-text" id="ccBannerText"></div>
+    <button class="btn small primary" id="ccBannerBtn" type="button">🔑 API 키 설정</button>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <div class="controls-row">
+      <div class="field grow">
+        <label for="ccKeyword">키워드</label>
+        <input type="text" id="ccKeyword" value="게임" placeholder="예: 게임 뉴스, 브롤스타즈" autocomplete="off">
+      </div>
+      <div class="field narrow">
+        <label for="ccDuration">영상 길이</label>
+        <select id="ccDuration">
+          <option value="medium" selected>롱폼 4~20분</option>
+          <option value="long">장편 20분+</option>
+          <option value="any">전체</option>
+        </select>
+      </div>
+      <div class="field narrow">
+        <label for="ccPeriod">업로드 기간</label>
+        <select id="ccPeriod">
+          <option value="168">7일</option>
+          <option value="720" selected>30일</option>
+          <option value="2160">90일</option>
+          <option value="8760">1년</option>
+          <option value="">전체</option>
+        </select>
+      </div>
+      <div class="field narrow">
+        <label for="ccSort">정렬</label>
+        <select id="ccSort">
+          <option value="views" selected>👁 조회수</option>
+          <option value="vph">⚡ 시간당 조회</option>
+          <option value="viral">🚀 바이럴 지수</option>
+          <option value="likes">👍 좋아요</option>
+        </select>
+      </div>
+      <div class="field" style="flex:0 0 auto">
+        <span class="field-label">&nbsp;</span>
+        <button class="btn primary" id="ccSearchBtn" type="button">🔍 불러오기</button>
+      </div>
+    </div>
+    <div class="controls-row" style="margin-top:10px; align-items:center">
+      <label class="checkbox-row" style="flex:0 0 auto"><input type="checkbox" id="ccOnly" checked> 🟢 재사용 허용(CC) 영상만</label>
+      <div class="chips" id="ccChips" style="flex:1; min-width:200px">
+        <span class="hint" style="margin-right:2px">퀵 검색:</span>
+        <button class="chip" data-kw="게임 뉴스" type="button">📰 게임 뉴스</button>
+        <button class="chip" data-kw="브롤스타즈" type="button">🏆 브롤스타즈</button>
+        <button class="chip" data-kw="클래시 오브 클랜" type="button">🏰 클래시 오브 클랜</button>
+        <button class="chip" data-kw="메이플스토리" type="button">🍁 메이플</button>
+        <button class="chip" data-kw="GTA 6" type="button">🌴 GTA 6</button>
+        <button class="chip" data-kw="마인크래프트" type="button">⛏ 마인크래프트</button>
+        <button class="chip" data-kw="게임 이론" type="button">🎮 게임 이론</button>
+      </div>
+    </div>
+    <p class="hint" style="margin:10px 2px 0">CC(크리에이티브 커먼즈) 영상은 원작자 표시(출처·링크) 조건으로 재사용이 허용돼요. 업로드 설명에 원본 링크를 꼭 남겨 주세요.</p>
+  </div>
+
+  <div class="status-line" id="ccStatus"></div>
+  <div class="grid" id="ccGrid"></div>
+</section>
+
+<!-- ═══════════════ TAB 3: 링크 → 쇼츠 제작 ═══════════════ -->
+<section class="tab-panel" id="panel-make" role="tabpanel">
+  <div class="maker-layout">
+
+    <!-- ── Editor column ── -->
+    <div class="maker-editor">
+
+      <!-- 1. 링크 -->
+      <div class="panel">
+        <h3 class="section-title">1️⃣ 유튜브 영상 링크 <span class="sub">롱폼 URL을 붙여넣으면 영상 ID를 자동으로 뽑아요</span></h3>
+        <div class="controls-row" style="align-items:stretch">
+          <div class="field grow" style="flex:1 1 260px">
+            <label for="srcUrl">영상 링크</label>
+            <input type="url" id="srcUrl" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field" style="flex:0 0 auto; justify-content:flex-end">
+            <button class="btn primary" id="srcLoadBtn" type="button">🔗 링크 불러오기</button>
+          </div>
+        </div>
+        <div id="srcCard" class="source-card placeholder" style="margin-top:11px">아직 불러온 영상이 없어요. 1·2번 탭에서 「쇼츠로 만들기 →」를 누르거나 위에 링크를 붙여넣어 주세요.</div>
+        <details class="fold" style="margin-top:10px">
+          <summary>🎞️ 원본 영상 길이 (컷 구간 설정에 사용)</summary>
+          <div class="controls-row" style="margin-top:9px">
+            <div class="field narrow">
+              <label for="srcDuration">길이(초)</label>
+              <input type="number" id="srcDuration" min="1" step="1" value="600">
+            </div>
+            <div class="field grow">
+              <label for="transcriptInput">영상 설명·대본 붙여넣기 (선택 · 스마트 초안/Gemini 추출 품질 ↑)</label>
+              <textarea id="transcriptInput" placeholder="영상 설명이나 대본을 붙여넣으면 키워드·구간·후킹 제목 초안이 더 정확해져요." style="min-height:60px"></textarea>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- 2. 컷 구간 -->
+      <div class="panel">
+        <h3 class="section-title">2️⃣ 하이라이트 컷 구간 <span class="sub">최대 10개 · 시작~끝(초) · 쇼츠는 보통 15~60초가 핵심이에요</span></h3>
+        <div class="cuts-list" id="cutsList"></div>
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap">
+          <button class="btn small" id="addCutBtn" type="button">➕ 컷 추가</button>
+          <button class="btn small" id="localDraftBtn" type="button">✨ 스마트 초안 생성 (키 불필요)</button>
+          <button class="btn small pink" id="geminiDraftBtn" type="button">🤖 Gemini 자동 추출</button>
+        </div>
+        <p class="hint" id="draftHint" style="margin:9px 2px 0">스마트 초안: 영상 제목·설명을 바탕으로 제목 3종·컷 구간·자막·설명·해시태그·고정댓글을 로컬에서 즉시 만들어요. Gemini 키를 넣으면 설명/대본을 읽고 구간까지 추천해요.</p>
+      </div>
+
+      <!-- 3. 템플릿 -->
+      <div class="panel">
+        <h3 class="section-title">3️⃣ 스타일 템플릿 <span class="sub">프리뷰와 렌더링(cuts_json·make_shorts.py)에 동시 반영</span></h3>
+        <div class="template-grid" id="templateGrid"></div>
+      </div>
+
+      <!-- 4. 문구 -->
+      <div class="panel">
+        <h3 class="section-title">4️⃣ 화면 문구 · 업로드 문안</h3>
+        <div class="field-grid">
+          <div class="field full">
+            <label for="hookTitle">상단 훅 제목바 <span class="hint">— 첫 2초에 시선을 잡는 한 줄</span></label>
+            <div class="input-with-counter">
+              <input type="text" id="hookTitle" placeholder="예: 이번 업데이트 진짜 큰데?" maxlength="80" autocomplete="off">
+              <span class="counter" id="hookCounter">0 / 20자</span>
+            </div>
+            <div class="chips" id="hookSuggestions" style="margin-top:4px"></div>
+          </div>
+          <div class="field">
+            <label for="cropMode">세로 화면 배치</label>
+            <select id="cropMode">
+              <option value="blur" selected>🌫️ 블러 배경 + 원본 전체(중앙)</option>
+              <option value="crop">✂️ 중앙 크롭 (9:16 꽉 채움)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="hashtags">해시태그</label>
+            <input type="text" id="hashtags" placeholder="#게임 #쇼츠 #하이라이트" autocomplete="off">
+          </div>
+          <div class="field full">
+            <label for="descInput">업로드 설명</label>
+            <textarea id="descInput" placeholder="업로드 설명 초안이 여기에 들어가요. CC 영상이면 원본 링크를 꼭 남겨 주세요."></textarea>
+          </div>
+          <div class="field full">
+            <label for="pinnedInput">고정댓글</label>
+            <textarea id="pinnedInput" placeholder="고정댓글 초안" style="min-height:52px"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. 내보내기 -->
+      <div class="panel">
+        <h3 class="section-title">5️⃣ 내보내기 · 자동 컷편집 실행</h3>
+        <div class="action-grid">
+          <button class="btn" id="srtBtn" type="button">⬇ .srt 자막 다운로드</button>
+          <button class="btn" id="pkgBtn" type="button">📦 패키지(zip · meta.json+SRT) 다운로드</button>
+          <button class="btn" id="jsonBtn" type="button">📋 Actions 입력 JSON 복사</button>
+          <button class="btn primary" id="runGhaBtn" type="button">🚀 GitHub Actions 실행</button>
+          <button class="btn ghost span2" id="localJsonBtn" type="button">💾 로컬 실행용 payload.json 다운로드 (run_local.bat 용)</button>
+        </div>
+        <div style="margin-top:11px">
+          <div class="hint" style="margin-bottom:4px">집 PC(Windows) 실행 명령 — 패키지의 <b>payload.json</b>을 저장하고:</div>
+          <pre class="code-box" id="localCmd">run_local.bat payload.json</pre>
+        </div>
+        <p class="hint" id="ghaHint" style="margin:10px 2px 0"></p>
+      </div>
+
+      <!-- 6. 보관함 -->
+      <div class="panel">
+        <h3 class="section-title">6️⃣ 내 작업 보관함 <span class="sub">이 브라우저에 자동 저장 · 30일 후 자동 만료</span></h3>
+        <div class="library-list" id="libraryList"></div>
+        <div style="display:flex; gap:8px; margin-top:10px">
+          <button class="btn small" id="newProjectBtn" type="button">🆕 새 프로젝트</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Preview column ── -->
+    <div class="maker-side">
+      <div class="phone-card">
+        <div class="phone" id="phonePreview">
+          <div class="pv-bar" id="pvBar"></div>
+          <img class="pv-bgimg" id="pvBg" alt="">
+          <div class="pv-video" id="pvVideo"><img id="pvImg" alt=""></div>
+          <div class="pv-empty" id="pvEmpty">영상을 불러오면 9:16 미리보기가 나타나요</div>
+          <span class="pv-chrome">▶ SHORTS 미리보기</span>
+          <span class="pv-info" id="pvInfo">컷 1/1 · 30초</span>
+          <div class="pv-hook" id="pvHook"></div>
+          <div class="pv-caption" id="pvCaption"></div>
+          <div class="pv-progress"><i id="pvProgress"></i></div>
+        </div>
+        <div class="pv-nav">
+          <button id="pvPrev" type="button" aria-label="이전 컷">◀</button>
+          <span class="idx" id="pvIdx">컷 1 / 1</span>
+          <button id="pvNext" type="button" aria-label="다음 컷">▶</button>
+        </div>
+        <div class="pv-meta">
+          <div><span>템플릿</span><b id="pvStyleName">다크 게임뉴스</b></div>
+          <div><span>화면 배치</span><b id="pvCropName">블러 배경</b></div>
+          <div><span>총 길이</span><b id="pvTotalDur">0초</b></div>
+          <div><span>출력</span><b>1080×1920 · 30fps · -14 LUFS</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  쇼츠컷 · 무료 도구 · API 키는 이 브라우저(localStorage)에만 저장되며 어디에도 전송·커밋되지 않습니다 · YouTube Data API v3 공식 사용
+</footer>
+
+<!-- ═══════════════ Settings modal ═══════════════ -->
+<div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal">
+    <h2 id="settingsTitle">⚙️ 설정</h2>
+    <p class="modal-sub">모든 키는 <b>이 브라우저의 localStorage에만</b> 저장돼요. 서버로 보내지 않고, 저장소에도 절대 커밋되지 않아요. 공용 PC에서는 저장하지 마세요.</p>
+
+    <div class="note-box">
+      <b>YouTube Data API v3 키 (무료)</b> — Google Cloud Console → 프로젝트 → <b>YouTube Data API v3</b> 사용 설정 → 사용자 인증 정보 → API 키 만들기.<br>
+      권장 제한: API 제한 <code>YouTube Data API v3</code> · 웹사이트 제한 <code>https://yougyeom0-blip.github.io/*</code><br>
+      무료 할당량: 하루 10,000 유닛 (영상 조회 1유닛 · <b>키워드 검색 100유닛</b>).
+    </div>
+    <div class="field">
+      <label for="setYtKey">YouTube API 키</label>
+      <div class="input-row">
+        <input type="password" id="setYtKey" placeholder="AIza..." autocomplete="off" spellcheck="false">
+        <button class="btn small" type="button" data-toggle="setYtKey">👁</button>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <b>Gemini API 키 (선택 · 무료 티어)</b> — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 무료로 발급. 넣으면 영상 설명/대본으로 하이라이트 컷·후킹 제목 3종·자막·고정댓글을 자동 추천해요. 없어도 스마트 초안이 즉시 동작해요.
+    </div>
+    <div class="field">
+      <label for="setGemKey">Gemini API 키</label>
+      <div class="input-row">
+        <input type="password" id="setGemKey" placeholder="AIza..." autocomplete="off" spellcheck="false">
+        <button class="btn small" type="button" data-toggle="setGemKey">👁</button>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <b>GitHub PAT (선택)</b> — 웹앱에서 바로 GitHub Actions(<code>cut-shorts.yml</code>)를 실행할 때만 필요해요. Fine-grained token → 이 저장소만 → 권한 <b>Actions: Read and write</b> + <b>Contents: Read</b>. 없으면 「Actions 입력 JSON 복사」로 GitHub 웹에서 수동 실행해도 돼요.
+    </div>
+    <div class="field">
+      <label for="setGhToken">GitHub Personal Access Token</label>
+      <div class="input-row">
+        <input type="password" id="setGhToken" placeholder="github_pat_..." autocomplete="off" spellcheck="false">
+        <button class="btn small" type="button" data-toggle="setGhToken">👁</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="setGhRepo">대상 저장소 (owner/repo)</label>
+      <input type="text" id="setGhRepo" placeholder="yougyeom0-blip/shortscut" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn ghost" id="setClear" type="button">🗑 키 모두 지우기</button>
+      <button class="btn" id="setClose" type="button">닫기</button>
+      <button class="btn primary" id="setSave" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

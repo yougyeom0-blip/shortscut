@@ -1,0 +1,28 @@
+# 렌더 결과물 · 대용량 미디어
+output/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.wav
+*.mp3
+*.part
+*.ytdl
+
+# 로컬 쿠키 · 비밀값 (절대 커밋 금지)
+cookies.txt
+.env
+*.local.json
+secrets*
+
+# 파이썬
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / 에디터
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

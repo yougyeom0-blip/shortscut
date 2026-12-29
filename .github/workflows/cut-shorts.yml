@@ -1,0 +1,146 @@
+name: cut-shorts
+
+# 쇼츠컷 자동 컷편집 — GitHub Actions 무료 러너에서
+# yt-dlp 로 유튜브 구간을 내려받고 ffmpeg 로 9:16 쇼츠 mp4를 만듭니다.
+# 결과: Actions 실행 페이지 → Artifacts → shorts-mp4 (zip)
+
+on:
+  workflow_dispatch:
+    inputs:
+      youtube_url:
+        description: '유튜브 영상 URL (롱폼)'
+        required: true
+        type: string
+      cuts_json:
+        description: '컷 구간 JSON — [{"start":12,"end":42,"title":"","caption":"하단 자막"}]'
+        required: true
+        type: string
+      title:
+        description: '상단 훅 제목'
+        required: false
+        default: ''
+        type: string
+      crop_mode:
+        description: '세로 화면 배치 (blur=블러 배경 / crop=중앙 크롭)'
+        required: false
+        default: blur
+        type: choice
+        options:
+          - blur
+          - crop
+      style:
+        description: '스타일 템플릿 6종'
+        required: false
+        default: dark_news
+        type: choice
+        options:
+          - dark_news
+          - breaking_yellow
+          - neon_viral
+          - minimal_white
+          - black_cinema
+          - retro_arcade
+      hashtags:
+        description: '해시태그'
+        required: false
+        default: ''
+        type: string
+      description:
+        description: '업로드 설명'
+        required: false
+        default: ''
+        type: string
+      pinned_comment:
+        description: '고정댓글'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cut-shorts-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # (선택) 봇 차단이 심할 때 저장소 Secret 에 cookies.txt 를 base64 로 넣으면 사용됩니다.
+      YT_COOKIES_B64: ${{ secrets.YT_COOKIES_B64 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install ffmpeg · Korean fonts · yt-dlp
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-cjk
+          python -m pip install -q --upgrade yt-dlp
+          ffmpeg -version | head -1
+          python -m yt_dlp --version
+
+      - name: Install Deno (yt-dlp YouTube JS challenge용 · 실패해도 계속)
+        continue-on-error: true
+        run: |
+          curl -fsSL https://deno.land/install.sh | sh -s -- -y
+          echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
+
+      - name: Optional YouTube cookies (repo secret YT_COOKIES_B64)
+        if: ${{ env.YT_COOKIES_B64 != '' }}
+        run: echo "$YT_COOKIES_B64" | base64 -d > cookies.txt
+
+      - name: Cut shorts (9:16 mp4 + meta.json)
+        env:
+          YOUTUBE_URL: ${{ inputs.youtube_url }}
+          CUTS_JSON: ${{ inputs.cuts_json }}
+          SHORTS_TITLE: ${{ inputs.title }}
+          CROP_MODE: ${{ inputs.crop_mode }}
+          STYLE: ${{ inputs.style }}
+          HASHTAGS: ${{ inputs.hashtags }}
+          DESCRIPTION: ${{ inputs.description }}
+          PINNED_COMMENT: ${{ inputs.pinned_comment }}
+        run: |
+          COOKIE_ARG=""
+          if [ -f cookies.txt ]; then COOKIE_ARG="--cookie cookies.txt"; fi
+          python scripts/make_shorts.py \
+            --url "$YOUTUBE_URL" \
+            --cuts "$CUTS_JSON" \
+            --title "$SHORTS_TITLE" \
+            --crop-mode "$CROP_MODE" \
+            --style "$STYLE" \
+            --hashtags "$HASHTAGS" \
+            --description "$DESCRIPTION" \
+            --pinned-comment "$PINNED_COMMENT" \
+            --outdir output $COOKIE_ARG
+
+      - name: Upload artifact (shorts-mp4)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shorts-mp4
+          path: output/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## 🎬 쇼츠컷 결과"
+            echo ""
+            if [ -f output/meta.json ]; then
+              echo '```json'
+              cat output/meta.json
+              echo '```'
+            else
+              echo "출력 meta.json 이 없습니다. 위 로그를 확인하세요."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
